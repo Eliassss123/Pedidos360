@@ -1,0 +1,25 @@
+# Oracle Free local para desarrollo. En AWS se reemplaza por RDS for Oracle (solo cambian DB_URL/usuarios).
+services:
+  oracle:
+    image: gvenzl/oracle-free:23-slim
+    container_name: oracle
+    ports: ["1521:1521"]
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD:-oracle_local}
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+      - ./init:/container-entrypoint-initdb.d:ro
+    networks: [pedidos360-net]
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+
+networks:
+  pedidos360-net:
+    external: true
+    name: pedidos360-net
+
+volumes:
+  oracle-data:

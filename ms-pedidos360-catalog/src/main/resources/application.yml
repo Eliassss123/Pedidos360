@@ -1,0 +1,41 @@
+server:
+  port: ${SERVER_PORT:8083}
+
+spring:
+  application:
+    name: ms-pedidos360-catalog
+  datasource:
+    url: ${DB_URL:jdbc:oracle:thin:@//localhost:1521/FREEPDB1}
+    username: ${DB_USERNAME:p360_catalog}
+    password: ${DB_PASSWORD:p360_catalog_local}
+  jpa:
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    open-in-view: false
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092,localhost:9093,localhost:9094}
+    producer:
+      acks: all
+      retries: 5
+      properties:
+        enable.idempotence: true
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Azure AD: https://login.microsoftonline.com/<TENANT_ID>/v2.0
+          issuer-uri: ${OIDC_ISSUER_URI:https://login.microsoftonline.com/TENANT_ID/v2.0}
+          audiences: ${OIDC_AUDIENCES:API_CLIENT_ID,api://API_CLIENT_ID}
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+app:
+  cors:
+    allowed-origin: ${FRONTEND_ORIGIN:http://localhost:4200}

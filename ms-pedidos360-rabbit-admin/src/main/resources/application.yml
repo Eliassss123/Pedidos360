@@ -1,0 +1,33 @@
+server:
+  port: ${SERVER_PORT:8087}
+
+spring:
+  application:
+    name: ms-pedidos360-rabbit-admin
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    port: ${RABBIT_PORT:5672}
+    username: ${RABBIT_USER:pedidos360}
+    password: ${RABBIT_PASSWORD:pedidos360_local}
+    addresses: ${RABBIT_ADDRESSES:localhost:5672,localhost:5673}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OIDC_ISSUER_URI:https://login.microsoftonline.com/TENANT_ID/v2.0}
+          audiences: ${OIDC_AUDIENCES:API_CLIENT_ID,api://API_CLIENT_ID}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+app:
+  cors:
+    allowed-origin: ${FRONTEND_ORIGIN:http://localhost:4200}
+
+pedidos360:
+  rabbit:
+    # API HTTP del management plugin (cualquiera de los nodos del clúster)
+    management-url: ${RABBIT_MANAGEMENT_URL:http://localhost:15672}

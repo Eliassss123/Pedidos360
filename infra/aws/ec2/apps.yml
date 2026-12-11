@@ -1,0 +1,25 @@
+# Ajustes para la EC2: usa los .jar ya compilados, limita memoria y agrega Caddy (HTTPS, frontend + proxy /api)
+x-app: &app
+  JAVA_TOOL_OPTIONS: "-Xmx256m -XX:+UseSerialGC -XX:TieredStopAtLevel=1"
+services:
+  orders: { build: { context: ../.., dockerfile: infra/aws/ec2/Dockerfile }, environment: *app }
+  catalog: { build: { context: ../.., dockerfile: infra/aws/ec2/Dockerfile }, environment: *app }
+  notify: { build: { context: ../.., dockerfile: infra/aws/ec2/Dockerfile }, environment: *app }
+  audit: { build: { context: ../.., dockerfile: infra/aws/ec2/Dockerfile }, environment: *app }
+  report: { build: { context: ../.., dockerfile: infra/aws/ec2/Dockerfile }, environment: *app }
+  kafka-admin: { build: { context: ../.., dockerfile: infra/aws/ec2/Dockerfile }, environment: *app }
+  rabbit-admin: { build: { context: ../.., dockerfile: infra/aws/ec2/Dockerfile }, environment: *app }
+  web:
+    image: caddy:2-alpine
+    container_name: p360-web
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: { ORIGIN_SECRET: "${ORIGIN_SECRET:?}", SITE_HOST: "${SITE_HOST:?}" }
+    volumes:
+      - ../aws/ec2/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../../frontend-pedidos360/dist/frontend-pedidos360/browser:/srv:ro
+      - caddy-data:/data
+    networks: [pedidos360-net]
+volumes:
+  # certificado y cuenta de Let's Encrypt: no borrar, hay limite de emisiones por semana
+  caddy-data:

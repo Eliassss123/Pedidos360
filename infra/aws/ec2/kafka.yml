@@ -1,0 +1,7 @@
+services:
+  zookeeper1: { restart: unless-stopped, environment: { KAFKA_HEAP_OPTS: "-Xmx128m -Xms64m" } }
+  zookeeper2: { restart: unless-stopped, environment: { KAFKA_HEAP_OPTS: "-Xmx128m -Xms64m" } }
+  zookeeper3: { restart: unless-stopped, environment: { KAFKA_HEAP_OPTS: "-Xmx128m -Xms64m" } }
+  kafka1: { restart: unless-stopped, environment: { KAFKA_HEAP_OPTS: "-Xmx384m -Xms256m" } }
+  kafka2: { restart: unless-stopped, environment: { KAFKA_HEAP_OPTS: "-Xmx384m -Xms256m" } }
+  kafka3: { restart: unless-stopped, environment: { KAFKA_HEAP_OPTS: "-Xmx384m -Xms256m" } }

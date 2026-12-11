@@ -1,0 +1,32 @@
+server:
+  port: ${SERVER_PORT:8082}
+
+spring:
+  application:
+    name: ms-pedidos360-notify
+  rabbitmq:
+    host: ${RABBIT_HOST:localhost}
+    port: ${RABBIT_PORT:5672}
+    username: ${RABBIT_USER:pedidos360}
+    password: ${RABBIT_PASSWORD:pedidos360_local}
+    addresses: ${RABBIT_ADDRESSES:localhost:5672,localhost:5673}
+    listener:
+      simple:
+        # ACK/NACK explícitos: el consumidor decide ack, o nack sin reencolar (-> DLQ)
+        acknowledge-mode: manual
+        prefetch: 10
+        concurrency: 2
+        default-requeue-rejected: false
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true

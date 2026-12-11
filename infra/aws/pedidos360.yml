@@ -1,0 +1,133 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Pedidos360 - EC2 con Docker, API Gateway (HTTPS + JWT) y login con Cognito. Pensado para AWS Academy Learner Lab.
+
+Parameters:
+  VpcId: { Type: "AWS::EC2::VPC::Id" }
+  InstanceSubnetId: { Type: "AWS::EC2::Subnet::Id" }
+  ImageId: { Type: "AWS::EC2::Image::Id", Description: Amazon Linux 2023 x86_64 }
+  OriginSecret: { Type: String, NoEcho: true, MinLength: 32, Description: Encabezado secreto que solo conocen API Gateway y Caddy }
+  InstanceType: { Type: String, Default: t3.large }
+
+Resources:
+  # ---- red: 443 (y 80 para renovar el certificado); Caddy rechaza (403) lo que no traiga el secreto del API Gateway ----
+  # (VPC Link + Cloud Map seria privado, pero el Learner Lab no permite Cloud Map y un balanceador cuesta ~16 USD/mes)
+  AppSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: pedidos360 EC2
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0 }
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0 }
+
+  Instance:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref ImageId
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: LabInstanceProfile
+      SubnetId: !Ref InstanceSubnetId
+      SecurityGroupIds: [!Ref AppSecurityGroup]
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: { VolumeSize: 30, VolumeType: gp3, Encrypted: true }
+      UserData:
+        Fn::Base64: |
+          #!/bin/bash
+          set -eux
+          fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+          echo '/swapfile none swap sw 0 0' >> /etc/fstab
+          dnf install -y docker
+          mkdir -p /usr/local/lib/docker/cli-plugins /opt/pedidos360
+          curl -fsSL https://github.com/docker/compose/releases/download/v2.39.4/docker-compose-linux-x86_64 -o /usr/local/lib/docker/cli-plugins/docker-compose
+          chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+          systemctl enable --now docker
+          docker network create pedidos360-net
+          touch /opt/pedidos360/.bootstrap-ok
+      Tags: [{ Key: Name, Value: pedidos360 }]
+
+  ElasticIp:
+    Type: AWS::EC2::EIP
+    Properties: { Domain: vpc, InstanceId: !Ref Instance }
+
+  # ---- API Gateway -> EC2:443 (Caddy, HTTPS) ----
+  Api:
+    Type: AWS::ApiGatewayV2::Api
+    Properties: { Name: pedidos360, ProtocolType: HTTP }
+  Integration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Api
+      IntegrationType: HTTP_PROXY
+      IntegrationMethod: ANY
+      IntegrationUri: !Sub
+        - https://${Host}.sslip.io
+        - { Host: !Join ["-", !Split [".", !GetAtt ElasticIp.PublicIp]] }
+      RequestParameters:
+        overwrite:path: $request.path
+        overwrite:header.x-origin-secret: !Ref OriginSecret
+      PayloadFormatVersion: "1.0"
+  Authorizer:
+    Type: AWS::ApiGatewayV2::Authorizer
+    DependsOn: UserPoolDomain
+    Properties:
+      ApiId: !Ref Api
+      Name: cognito-jwt
+      AuthorizerType: JWT
+      IdentitySource: ["$request.header.Authorization"]
+      JwtConfiguration:
+        Issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPool}"
+        Audience: [!Ref UserPoolClient]
+  ApiRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: ANY /api/{proxy+}
+      AuthorizationType: JWT
+      AuthorizerId: !Ref Authorizer
+      Target: !Sub integrations/${Integration}
+  FrontendRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: { ApiId: !Ref Api, RouteKey: $default, Target: !Sub "integrations/${Integration}" }
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref Api
+      StageName: $default
+      AutoDeploy: true
+      DefaultRouteSettings: { ThrottlingBurstLimit: 100, ThrottlingRateLimit: 50 }
+
+  # ---- Cognito: un grupo por rol; sin registro publico ----
+  UserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: pedidos360
+      UsernameAttributes: [email]
+      AdminCreateUserConfig: { AllowAdminCreateUserOnly: true }
+  UserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties: { UserPoolId: !Ref UserPool, Domain: !Sub "pedidos360-${AWS::AccountId}" }
+  UserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      UserPoolId: !Ref UserPool
+      ClientName: pedidos360-frontend
+      GenerateSecret: false
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email, profile]
+      SupportedIdentityProviders: [COGNITO]
+      ExplicitAuthFlows: [ALLOW_ADMIN_USER_PASSWORD_AUTH, ALLOW_REFRESH_TOKEN_AUTH]
+      CallbackURLs: ["http://localhost:4200/auth/callback", !Sub "${Api.ApiEndpoint}/auth/callback"]
+      LogoutURLs: ["http://localhost:4200/login", !Sub "${Api.ApiEndpoint}/login"]
+  GroupAdmin: { Type: "AWS::Cognito::UserPoolGroup", Properties: { UserPoolId: !Ref UserPool, GroupName: Admin } }
+  GroupOperador: { Type: "AWS::Cognito::UserPoolGroup", Properties: { UserPoolId: !Ref UserPool, GroupName: Operador } }
+  GroupCliente: { Type: "AWS::Cognito::UserPoolGroup", Properties: { UserPoolId: !Ref UserPool, GroupName: Cliente } }
+  GroupAuditor: { Type: "AWS::Cognito::UserPoolGroup", Properties: { UserPoolId: !Ref UserPool, GroupName: Auditor } }
+
+Outputs:
+  Url: { Value: !GetAtt Api.ApiEndpoint }
+  InstanceId: { Value: !Ref Instance }
+  UserPoolId: { Value: !Ref UserPool }
+  ClientId: { Value: !Ref UserPoolClient }
+  CognitoDomain: { Value: !Sub "https://${UserPoolDomain}.auth.${AWS::Region}.amazoncognito.com" }

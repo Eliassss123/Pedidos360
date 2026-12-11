@@ -1,0 +1,159 @@
+# VM "apps": microservicios Spring Boot. Copia .env.example a .env y complétalo.
+# Build desde la raíz del repo: contexto '../..'
+services:
+  orders:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args: { MODULE: ms-pedidos360-orders }
+    container_name: p360-orders
+    restart: unless-stopped
+    ports: ["8081:8081"]
+    environment:
+      OIDC_ISSUER_URI: ${OIDC_ISSUER_URI}
+      OIDC_AUDIENCES: ${OIDC_AUDIENCES}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:4200}
+      KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP}
+      RABBIT_ADDRESSES: ${RABBIT_ADDRESSES}
+      RABBIT_USER: ${RABBIT_USER:-pedidos360}
+      RABBIT_PASSWORD: ${RABBIT_PASSWORD:-pedidos360_local}
+      DB_URL: ${DB_URL:-jdbc:oracle:thin:@//oracle:1521/FREEPDB1}
+      SERVER_PORT: 8081
+      DB_USERNAME: ${DB_USER_ORDERS:-p360_orders}
+      DB_PASSWORD: ${DB_PASSWORD_ORDERS:-p360_orders_local}
+      CATALOG_BASE_URL: http://catalog:8083
+    networks: [pedidos360-net]
+
+  catalog:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args: { MODULE: ms-pedidos360-catalog }
+    container_name: p360-catalog
+    restart: unless-stopped
+    ports: ["8083:8083"]
+    environment:
+      OIDC_ISSUER_URI: ${OIDC_ISSUER_URI}
+      OIDC_AUDIENCES: ${OIDC_AUDIENCES}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:4200}
+      KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP}
+      RABBIT_ADDRESSES: ${RABBIT_ADDRESSES}
+      RABBIT_USER: ${RABBIT_USER:-pedidos360}
+      RABBIT_PASSWORD: ${RABBIT_PASSWORD:-pedidos360_local}
+      DB_URL: ${DB_URL:-jdbc:oracle:thin:@//oracle:1521/FREEPDB1}
+      SERVER_PORT: 8083
+      DB_USERNAME: ${DB_USER_CATALOG:-p360_catalog}
+      DB_PASSWORD: ${DB_PASSWORD_CATALOG:-p360_catalog_local}
+    networks: [pedidos360-net]
+
+  notify:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args: { MODULE: ms-pedidos360-notify }
+    container_name: p360-notify
+    restart: unless-stopped
+    ports: ["8082:8082"]
+    environment:
+      OIDC_ISSUER_URI: ${OIDC_ISSUER_URI}
+      OIDC_AUDIENCES: ${OIDC_AUDIENCES}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:4200}
+      KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP}
+      RABBIT_ADDRESSES: ${RABBIT_ADDRESSES}
+      RABBIT_USER: ${RABBIT_USER:-pedidos360}
+      RABBIT_PASSWORD: ${RABBIT_PASSWORD:-pedidos360_local}
+      DB_URL: ${DB_URL:-jdbc:oracle:thin:@//oracle:1521/FREEPDB1}
+      SERVER_PORT: 8082
+    networks: [pedidos360-net]
+
+  audit:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args: { MODULE: ms-pedidos360-audit }
+    container_name: p360-audit
+    restart: unless-stopped
+    ports: ["8086:8086"]
+    environment:
+      OIDC_ISSUER_URI: ${OIDC_ISSUER_URI}
+      OIDC_AUDIENCES: ${OIDC_AUDIENCES}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:4200}
+      KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP}
+      RABBIT_ADDRESSES: ${RABBIT_ADDRESSES}
+      RABBIT_USER: ${RABBIT_USER:-pedidos360}
+      RABBIT_PASSWORD: ${RABBIT_PASSWORD:-pedidos360_local}
+      DB_URL: ${DB_URL:-jdbc:oracle:thin:@//oracle:1521/FREEPDB1}
+      SERVER_PORT: 8086
+      DB_USERNAME: ${DB_USER_AUDIT:-p360_audit}
+      DB_PASSWORD: ${DB_PASSWORD_AUDIT:-p360_audit_local}
+      KAFKA_GROUP_ID: audit-group
+    networks: [pedidos360-net]
+
+  report:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args: { MODULE: ms-pedidos360-report }
+    container_name: p360-report
+    restart: unless-stopped
+    ports: ["8085:8085"]
+    environment:
+      OIDC_ISSUER_URI: ${OIDC_ISSUER_URI}
+      OIDC_AUDIENCES: ${OIDC_AUDIENCES}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:4200}
+      KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP}
+      RABBIT_ADDRESSES: ${RABBIT_ADDRESSES}
+      RABBIT_USER: ${RABBIT_USER:-pedidos360}
+      RABBIT_PASSWORD: ${RABBIT_PASSWORD:-pedidos360_local}
+      DB_URL: ${DB_URL:-jdbc:oracle:thin:@//oracle:1521/FREEPDB1}
+      SERVER_PORT: 8085
+      DB_USERNAME: ${DB_USER_REPORT:-p360_report}
+      DB_PASSWORD: ${DB_PASSWORD_REPORT:-p360_report_local}
+      KAFKA_GROUP_ID: report-group
+    networks: [pedidos360-net]
+
+  kafka-admin:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args: { MODULE: ms-pedidos360-kafka-admin }
+    container_name: p360-kafka-admin
+    restart: unless-stopped
+    ports: ["8084:8084"]
+    environment:
+      OIDC_ISSUER_URI: ${OIDC_ISSUER_URI}
+      OIDC_AUDIENCES: ${OIDC_AUDIENCES}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:4200}
+      KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP}
+      RABBIT_ADDRESSES: ${RABBIT_ADDRESSES}
+      RABBIT_USER: ${RABBIT_USER:-pedidos360}
+      RABBIT_PASSWORD: ${RABBIT_PASSWORD:-pedidos360_local}
+      DB_URL: ${DB_URL:-jdbc:oracle:thin:@//oracle:1521/FREEPDB1}
+      SERVER_PORT: 8084
+    networks: [pedidos360-net]
+
+  rabbit-admin:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args: { MODULE: ms-pedidos360-rabbit-admin }
+    container_name: p360-rabbit-admin
+    restart: unless-stopped
+    ports: ["8087:8087"]
+    environment:
+      OIDC_ISSUER_URI: ${OIDC_ISSUER_URI}
+      OIDC_AUDIENCES: ${OIDC_AUDIENCES}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:4200}
+      KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP}
+      RABBIT_ADDRESSES: ${RABBIT_ADDRESSES}
+      RABBIT_USER: ${RABBIT_USER:-pedidos360}
+      RABBIT_PASSWORD: ${RABBIT_PASSWORD:-pedidos360_local}
+      DB_URL: ${DB_URL:-jdbc:oracle:thin:@//oracle:1521/FREEPDB1}
+      SERVER_PORT: 8087
+      RABBIT_MANAGEMENT_URL: ${RABBIT_MANAGEMENT_URL:-http://rabbitmq1:15672}
+    networks: [pedidos360-net]
+
+networks:
+  pedidos360-net:
+    external: true
+    name: pedidos360-net

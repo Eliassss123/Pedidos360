@@ -1,0 +1,3 @@
+services:
+  rabbitmq1: { restart: unless-stopped }
+  rabbitmq2: { restart: unless-stopped }

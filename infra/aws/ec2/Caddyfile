@@ -1,0 +1,33 @@
+# HTTPS con certificado de Let's Encrypt (se obtiene y renueva solo). El puerto 80 solo valida y redirige.
+{$SITE_HOST} {
+	tls {
+		protocols tls1.2 tls1.3
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+	route {
+		# Solo API Gateway conoce este encabezado: nadie puede saltarselo entrando por la IP publica
+		@ajeno not header X-Origin-Secret {$ORIGIN_SECRET}
+		respond @ajeno 403
+		request_header -X-Origin-Secret
+
+		reverse_proxy /api/orders* orders:8081
+		reverse_proxy /api/catalog* catalog:8083
+		reverse_proxy /api/admin/kafka* kafka-admin:8084
+		reverse_proxy /api/report* report:8085
+		reverse_proxy /api/audit* audit:8086
+		reverse_proxy /api/admin/rabbit* rabbit-admin:8087
+		respond /api/* 404
+
+		# Al abrir la web: pide siempre la version actual y vacia la cache del navegador
+		# (algunos guardaron una redireccion 308 a la EC2 durante el cambio a HTTPS)
+		@pagina not path *.js *.css *.ico
+		header @pagina Cache-Control "no-cache"
+		header @pagina Clear-Site-Data "\"cache\""
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}
